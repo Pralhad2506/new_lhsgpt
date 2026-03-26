@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{{ title | default("LHSGPT") }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/static/css/style.css"/>
+  <script>
+    // Jinja2 injected values
+    window.__CFG__ = {
+      backendUrl : "{{ backend_url | default('') }}",
+      version    : "{{ version    | default('1.0.0') }}",
+      appName    : "{{ title      | default('LHSGPT') }}",
+    };
+  </script>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     SIDEBAR
+══════════════════════════════════════════ -->
+<aside class="sidebar" id="sidebar">
+
+  <!-- Header -->
+  <div class="sb-header">
+    <div class="logo-wrap">
+      <div class="logo-hex">
+        <img src="/static/assets/lighthouse-logo.jfif" alt="LHS"
+             onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+        <span style="display:none">⬡</span>
+      </div>
+      <div class="logo-text">LHS<em>GPT</em></div>
+    </div>
+    <div class="sb-header-actions">
+      <button class="icon-btn" id="themeBtn" onclick="App.toggleTheme()" title="Toggle theme">
+        <svg class="ico-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="ico-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+      <button class="icon-btn sb-close" onclick="App.toggleSidebar()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- New session button -->
+  <button class="new-session-btn" onclick="App.newSession()">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    New Session
+  </button>
+
+  <!-- Provider / Model selector -->
+  <div class="sb-section">
+    <div class="sb-label">AI PROVIDER</div>
+    <div class="provider-list" id="providerList">
+
+      <div class="provider-item active" id="prov-groq" data-provider="groq" data-model="llama-3.3-70b-versatile" onclick="App.switchProvider(this)">
+        <span class="prov-dot" style="background:var(--groq);box-shadow:0 0 6px var(--groq)"></span>
+        <div class="prov-info">
+          <div class="prov-name">Groq</div>
+          <div class="prov-model" id="label-groq">llama-3.3-70b-versatile</div>
+        </div>
+        <span class="prov-check" id="chk-groq">✓</span>
+      </div>
+
+      <div class="provider-item" id="prov-openai" data-provider="openai" data-model="gpt-4o" onclick="App.switchProvider(this)">
+        <span class="prov-dot" style="background:var(--openai);box-shadow:0 0 6px var(--openai)"></span>
+        <div class="prov-info">
+          <div class="prov-name">OpenAI</div>
+          <div class="prov-model" id="label-openai">gpt-4o</div>
+        </div>
+        <span class="prov-check hidden" id="chk-openai">✓</span>
+      </div>
+
+      <div class="provider-item" id="prov-anthropic" data-provider="anthropic" data-model="claude-3-5-sonnet-20241022" onclick="App.switchProvider(this)">
+        <span class="prov-dot" style="background:var(--anthropic);box-shadow:0 0 6px var(--anthropic)"></span>
+        <div class="prov-info">
+          <div class="prov-name">Anthropic</div>
+          <div class="prov-model" id="label-anthropic">claude-3-5-sonnet-20241022</div>
+        </div>
+        <span class="prov-check hidden" id="chk-anthropic">✓</span>
+      </div>
+
+    </div>
+
+    <!-- Optional model override -->
+    <div class="model-override-wrap">
+      <input id="modelOverride" class="model-override-input" type="text"
+             placeholder="Custom model name (optional)…" oninput="App.onModelOverride()"/>
+    </div>
+    <div class="provider-toast hidden" id="providerToast"></div>
+  </div>
+
+  <!-- Session / Tab history -->
+  <div class="sb-section flex-grow">
+    <div class="sb-label">THIS TAB <span class="sb-badge" id="msgCount">0 messages</span></div>
+    <div class="tab-history" id="tabHistory">
+      <div class="tab-empty">No messages yet</div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="sb-footer">
+    <div class="user-pill">
+      <div class="user-avatar" id="userAvatar">AI</div>
+      <div class="user-info">
+        <div class="user-code" id="userCodeDisplay">Detecting…</div>
+        <div class="user-ref"  id="userRefDisplay">Lighthouse India</div>
+      </div>
+    </div>
+    <button class="icon-btn" onclick="App.showSettings()" title="Settings">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </div>
+
+</aside>
+
+<!-- ══════════════════════════════════════════
+     MAIN CHAT
+══════════════════════════════════════════ -->
+<main class="chat-main" id="chatMain">
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <button class="icon-btn mobile-menu-btn" onclick="App.toggleSidebar()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <div class="topbar-center">
+      <div class="model-pill" id="modelPill">
+        <span class="model-pulse" id="modelPulse"></span>
+        <span id="modelPillLabel">Groq · llama-3.3-70b-versatile</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="conn-pill" id="connPill">
+        <span class="conn-dot" id="connDot"></span>
+        <span id="connLabel">Checking…</span>
+      </div>
+      <button class="icon-btn" onclick="App.toggleTheme()" title="Toggle theme">
+        <svg class="ico-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="ico-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Chat window -->
+  <div class="chat-win" id="chatWin">
+
+    <!-- Welcome screen -->
+    <div class="welcome" id="welcome">
+      <div class="welcome-glow"></div>
+      <div class="welcome-content">
+        <div class="w-icon">⬡</div>
+        <h1 class="w-title">LHSGPT</h1>
+        <p class="w-sub">Lighthouse India · Generative AI Platform</p>
+        <p class="w-ver" id="wVer"></p>
+        <div class="chip-grid">
+          <button class="chip" onclick="App.useChip(this)">📄 Summarize a document</button>
+          <button class="chip" onclick="App.useChip(this)">🔍 Extract key data</button>
+          <button class="chip" onclick="App.useChip(this)">✍ Optimize a prompt</button>
+          <button class="chip" onclick="App.useChip(this)">📊 Analyze a spreadsheet</button>
+          <button class="chip" onclick="App.useChip(this)">🧠 Explain a concept deeply</button>
+          <button class="chip" onclick="App.useChip(this)">💡 Brainstorm ideas</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div class="messages" id="messages"></div>
+
+  </div>
+
+  <!-- Input zone -->
+  <div class="input-zone">
+
+    <div class="file-pill hidden" id="filePill">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+      <span id="fileName"></span>
+      <button onclick="App.removeFile()">✕</button>
+    </div>
+
+    <div class="input-row" id="inputRow">
+
+      <button class="opt-btn" id="optBtn" onclick="App.runOptimize()" title="Optimize prompt with AI">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span id="optBtnLabel">Optimize</span>
+      </button>
+
+      <label class="attach-btn" for="fileInput" title="Attach file">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        <input type="file" id="fileInput" accept=".txt,.md,.csv,.json,.pdf,.docx,.xlsx,.xls"
+               onchange="App.onFileChange(this)" style="display:none"/>
+      </label>
+
+      <textarea id="chatInput"
+                placeholder="Message LHSGPT… (Enter to send, Shift+Enter for newline)"
+                rows="1"
+                onkeydown="App.onKey(event)"
+                oninput="App.autoResize(this)"></textarea>
+
+      <button class="send-btn" id="sendBtn" onclick="App.send()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+
+    </div>
+
+    <div class="input-footer">
+      LHSGPT · Lighthouse India &nbsp;·&nbsp;
+      <a href="/api/v1/docs" target="_blank">API Docs ↗</a> &nbsp;·&nbsp;
+      <a href="http://{{ server_ip | default('localhost') }}:{{ port | default(8000) }}/api/v1/dashboard" target="_blank" id="dashLink">Dashboard ↗</a>
+    </div>
+
+  </div>
+</main>
+
+<!-- Mobile overlay -->
+<div class="mob-overlay hidden" id="mobOverlay" onclick="App.toggleSidebar()"></div>
+
+<!-- ══════════════════════════════════════════
+     SETTINGS MODAL
+══════════════════════════════════════════ -->
+<div class="modal-bg hidden" id="settingsModal" onclick="App.closeModalOnBg(event,'settingsModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <span>⚙ Settings</span>
+      <button class="modal-close" onclick="App.hideSettings()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>USER CODE <span class="req">*</span></label>
+        <input id="s_userCode" type="text" placeholder="e.g. RO10" maxlength="50"/>
+        <small>Used to auto-detect your user_ref_no from the server. No login required.</small>
+      </div>
+      <div class="field">
+        <label>CLIENT IP</label>
+        <input id="s_clientIp" type="text" placeholder="192.168.100.1" maxlength="45"/>
+      </div>
+      <div class="field">
+        <label>BROWSER STRING</label>
+        <input id="s_browser" type="text" placeholder="Chrome-146.0.0.0" maxlength="200"/>
+      </div>
+      <div class="field">
+        <label>APP KEY</label>
+        <input id="s_appKey" type="text" placeholder="LHSGPT" maxlength="100"/>
+      </div>
+      <div class="field">
+        <label>GROUP CODE</label>
+        <input id="s_groupCode" type="text" placeholder="LG" maxlength="20"/>
+      </div>
+      <div class="field">
+        <label>LOG LEVEL</label>
+        <select id="s_logLevel">
+          <option value="none">None</option>
+          <option value="error">Error only</option>
+          <option value="info" selected>Info</option>
+          <option value="debug">Debug (verbose)</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost" onclick="App.hideSettings()">Cancel</button>
+      <button class="btn-primary" onclick="App.saveSettings()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     EDIT + RE-OPTIMIZE MODAL
+══════════════════════════════════════════ -->
+<div class="modal-bg hidden" id="editModal" onclick="App.closeModalOnBg(event,'editModal')">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <span>✏ Edit &amp; Re-send</span>
+      <button class="modal-close" onclick="App.closeEdit()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>ORIGINAL PROMPT</label>
+        <div class="read-box" id="editOriginal"></div>
+      </div>
+      <div class="compare-divider">
+        <span>Edit below — then choose action</span>
+      </div>
+      <div class="field">
+        <label>EDIT PROMPT <small>(will be sent as-is or re-optimized)</small></label>
+        <textarea id="editPrompt" class="edit-ta" rows="5" placeholder="Edit the prompt here…"></textarea>
+      </div>
+      <div class="field">
+        <label>PROVIDER FOR RE-SEND</label>
+        <select id="editProvider">
+          <option value="groq">Groq (llama-3.3-70b-versatile)</option>
+          <option value="openai">OpenAI (gpt-4o)</option>
+          <option value="anthropic">Anthropic (claude-3-5-sonnet-20241022)</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost" onclick="App.closeEdit()">Cancel</button>
+      <button class="btn-warn" onclick="App.resendEdit(false)" id="editSendBtn">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        Send As-Is
+      </button>
+      <button class="btn-accent" onclick="App.resendEdit(true)" id="editReOptBtn">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Re-Optimize &amp; Send
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     DIFF / COMPARE MODAL
+══════════════════════════════════════════ -->
+<div class="modal-bg hidden" id="diffModal" onclick="App.closeModalOnBg(event,'diffModal')">
+  <div class="modal modal-xl">
+    <div class="modal-head">
+      <span>🔍 Original vs Optimized</span>
+      <button class="modal-close" onclick="App.closeDiff()">✕</button>
+    </div>
+    <div class="diff-pane">
+      <div class="diff-col">
+        <div class="diff-label">ORIGINAL PROMPT</div>
+        <div class="diff-content" id="diffOriginal"></div>
+      </div>
+      <div class="diff-sep"></div>
+      <div class="diff-col">
+        <div class="diff-label accent-label">OPTIMIZED PROMPT</div>
+        <div class="diff-content accent-content" id="diffOptimized"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost" onclick="App.closeDiff()">Close</button>
+      <button class="btn-primary" onclick="App.useOptimized()">Use Optimized ↗</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     LOG CONSOLE
+══════════════════════════════════════════ -->
+<div class="log-console hidden" id="logConsole">
+  <div class="log-bar">
+    <span class="log-title">🖥 Console</span>
+    <div style="display:flex;gap:.3rem">
+      <button class="log-btn" onclick="App.clearLogs()">Clear</button>
+      <button class="log-btn" onclick="App.toggleLog()">✕</button>
+    </div>
+  </div>
+  <div class="log-body" id="logBody"></div>
+</div>
+<button class="log-fab hidden" id="logFab" onclick="App.toggleLog()" title="Console">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+</button>
+
+<script src="/static/js/script.js"></script>
+</body>
+</html>
